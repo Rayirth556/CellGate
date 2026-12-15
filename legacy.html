@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Battery screening · Replay lab</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/" class="brand"
+        ><span class="battery">▰</span> Battery screening</a
+      ><span class="tag">Recorded cells · Simulated monitor</span>
+    </header>
+    <main>
+      <div class="intro">
+        <div>
+          <p class="eyebrow">OPERATOR STATION</p>
+          <h1>Is more testing worth it?</h1>
+          <p>
+            Replay a lab cell, introduce a measurement fault, and see what the
+            next 30 cycles change.
+          </p>
+        </div>
+        <div class="data-status" id="dataStatus">
+          Loading recorded measurements…
+        </div>
+      </div>
+      <section class="controls panel" aria-label="Replay controls">
+        <label>Cell<select id="cell"></select></label>
+        <label
+          >Observation point<select id="cycles">
+            <option value="20">20 cycles recorded</option>
+            <option value="50">50 cycles recorded</option>
+          </select></label
+        >
+        <label
+          >Sensor fault<select id="fault">
+            <option value="clean">Reference readings</option>
+            <option value="offset">Voltage offset</option>
+            <option value="noise">Voltage noise</option>
+            <option value="gain">Current gain error</option>
+            <option value="dropout">Missing readings</option>
+          </select></label
+        >
+        <label class="slider-label"
+          ><span>Fault magnitude <output id="magnitude">0</output></span
+          ><input id="value" type="range" min="0" max="0" value="0" disabled
+        /></label>
+        <label
+          >Maximum interval width<select id="widthTolerance">
+            <option value="500">500 cycles</option>
+            <option value="700" selected>700 cycles</option>
+            <option value="900">900 cycles</option>
+            <option value="1200">1,200 cycles</option>
+          </select></label
+        >
+        <button id="reset" class="secondary">Reset replay</button>
+      </section>
+      <p id="error" role="alert" hidden></p>
+      <section class="primary-grid">
+        <div class="panel decision" id="decisionPanel" aria-live="polite">
+          <p class="eyebrow">RECOMMENDED ACTION</p>
+          <h2 id="action">Reading cell…</h2>
+          <p id="reason"></p>
+          <button id="advance">Collect 30 more cycles</button>
+          <p class="small">
+            Accepting refers to using the lifetime estimate. This experiment
+            evaluates lab-cell prediction.
+          </p>
+        </div>
+        <div class="panel estimate">
+          <div class="panel-head">
+            <h2>Estimated remaining life</h2>
+            <span class="tag">90% calibration target</span>
+          </div>
+          <div class="big-number">
+            <span id="prediction">—</span><small>cycles</small>
+          </div>
+          <p id="interval">Computing calibrated interval…</p>
+
+          <div class="reveal-row">
+            <button id="reveal" class="secondary">
+              Reveal recorded lifetime</button
+            ><span id="truth"></span>
+          </div>
+          <p class="small">
+            Calibration errors are checked against development-batch prediction
+            errors. The scorecard measures coverage on the unseen batch.
+          </p>
+        </div>
+      </section>
+      <section class="checks">
+        <div class="panel">
+          <p class="eyebrow">SIGNAL QUALITY</p>
+          <h3 id="signal">—</h3>
+          <p id="gap"></p>
+        </div>
+        <div class="panel">
+          <p class="eyebrow">FAMILIARITY</p>
+          <h3 id="familiar">—</h3>
+          <p id="distance"></p>
+        </div>
+        <div class="panel">
+          <p class="eyebrow">INTERVAL WIDTH</p>
+          <h3 id="width">—</h3>
+          <p id="widthLimit"></p>
+        </div>
+      </section>
+      <section class="panel chart-panel">
+        <div class="panel-head">
+          <div>
+            <h2>What the monitor reports</h2>
+            <p id="chartCaption">
+              Recorded voltage and altered readings at the selected cycle.
+            </p>
+          </div>
+          <div class="legend">
+            <label
+              >Channel
+              <select id="channel">
+                <option value="V">Voltage</option>
+                <option value="I">Current</option>
+              </select></label
+            >
+            <span class="blue">Reference</span
+            ><span class="orange">Monitor</span
+            ><label
+              ><input type="checkbox" id="zoom" checked /> Discharge only</label
+            >
+          </div>
+        </div>
+        <canvas
+          id="chart"
+          aria-label="Recorded and simulated voltage over time"
+          role="img"
+        ></canvas>
+        <p class="small">
+          The reference overlay is available to the viewer. Predictions use the
+          monitor readings. Faults use repeatable random seeds.
+        </p>
+      </section>
+      <section class="panel score-panel">
+        <div class="panel-head">
+          <div>
+            <h2>Does selective testing help?</h2>
+            <p id="cohort"></p>
+          </div>
+          <button id="refresh" class="secondary">Recalculate scorecard</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Testing rule</th>
+                <th>Cycles / cell</th>
+                <th>Accepted</th>
+                <th>Accepted coverage</th>
+                <th>All-cell coverage</th>
+                <th>Median width</th>
+                <th>Full-test referrals</th>
+              </tr>
+            </thead>
+            <tbody id="scores"></tbody>
+          </table>
+        </div>
+        <p id="extra"></p>
+        <p class="small">
+          Counts refer to physical cells under the current fault scenario. Costs
+          count the initial 20 or 50 cycles. Full-test referrals are reported
+          separately. Model settings use development cells. Width tolerance is
+          an operator choice.
+        </p>
+      </section>
+      <details class="panel">
+        <summary>Data, model and experiment details</summary>
+        <p id="split"></p>
+        <p>
+          Features use recorded voltage, current and timestamps at cycles 10 and
+          20 or 50. Model settings are selected by predicting each development
+          batch from the other. Interval half-width is the larger of the
+          separate calibration error quantile and the 90th percentile
+          cross-batch prediction error. Familiarity uses cross-batch feature
+          distances. The selected width tolerance applies at both checkpoints.
+          The 700-cycle default is a demonstration assumption. Width checks use
+          the full interval before clipping at zero. Extra testing requires
+          supporting outcomes on tuning cells.
+        </p>
+        <p>
+          End of life follows the source's nominal 80% capacity endpoint.
+          Near-threshold final measurements up to 0.885 Ah are included.
+          Continued cells and clearly unfinished records are excluded. An entire
+          MATR batch is reserved for evaluation.
+        </p>
+        <p>
+          Voltage offsets, noise, current gain errors and missing blocks are
+          applied before feature extraction. A 5 mV noise setting is an
+          illustrative stress test. TI's typical voltage accuracy provides
+          context for the offset scale. Actual board fidelity requires measured
+          error data.
+        </p>
+        <p id="hustStatus"></p>
+        <p>
+          <a
+            href="https://github.com/rdbraatz/data-driven-prediction-of-battery-cycle-life-before-capacity-degradation"
+            >MATR source documentation</a
+          >
+          ·
+          <a href="https://www.ti.com/product/BQ76952"
+            >TI voltage accuracy reference</a
+          >
+        </p>
+      </details>
+      <footer>
+        Battery screening research · Reviewable measurements and reproducible
+        decisions
+      </footer>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>

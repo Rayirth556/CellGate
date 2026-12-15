@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CellGate — EV Battery Screening</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700&family=Mona+Sans:wght@500;600;700&family=Source+Code+Pro:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="cellgate.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="top-header">
+        <div class="container header-inner">
+          <div class="brand-row">
+            <div class="brand-left">
+              <div class="brand-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="6" y="4" width="12" height="17" rx="2" />
+                  <line x1="10" y1="2" x2="14" y2="2" />
+                  <polyline points="12 9 10 13 14 13 12 17" />
+                </svg>
+              </div>
+              <div>
+                <span class="brand-title">CellGate</span>
+                <span class="brand-sub">Cycle-50 Battery Screening</span>
+              </div>
+            </div>
+            <div class="header-right">
+              <button type="button" id="demo-toggle-btn" class="demo-toggle" aria-pressed="false">
+                <span id="demo-toggle-dot" aria-hidden="true">●</span>
+                <span id="demo-toggle-label">Demo mode: OFF</span>
+              </button>
+              <a class="legacy-link" href="/legacy">Cycle 20 vs 50 Explorer</a>
+              <div class="cell-pill">
+                <span id="header-cell-id" class="mono">No cell loaded</span>
+                <span id="header-cell-meta" class="muted"></span>
+              </div>
+            </div>
+          </div>
+
+          <nav aria-label="Screening progress">
+            <ol class="stepper">
+              <li>
+                <button type="button" id="step-tab-1" class="step-btn active" onclick="goToStep(1)">
+                  <span id="step-badge-1" class="step-badge">1</span>
+                  <span>Load cell</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" id="step-tab-2" class="step-btn locked" disabled onclick="goToStep(2)">
+                  <span id="step-badge-2" class="step-badge">2</span>
+                  <span>Check readings</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" id="step-tab-3" class="step-btn locked" disabled onclick="goToStep(3)">
+                  <span id="step-badge-3" class="step-badge">3</span>
+                  <span>Review recommendation</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" id="step-tab-4" class="step-btn locked" disabled onclick="goToStep(4)">
+                  <span id="step-badge-4" class="step-badge">4</span>
+                  <span>Save decision</span>
+                </button>
+              </li>
+            </ol>
+          </nav>
+        </div>
+      </header>
+
+      <main class="main-area">
+        <div class="container">
+          <!-- STEP 1: LOAD CELL -->
+          <section id="panel-step-1" class="narrow-col section-stack">
+            <div class="page-head">
+              <div>
+                <h1>Load cell</h1>
+                <p>Enter a cell ID, select the test plan target, and upload a 50-cycle test CSV.</p>
+              </div>
+            </div>
+
+            <article class="card">
+              <div class="grid-3">
+                <div class="field">
+                  <label for="cell-id-input">Cell ID</label>
+                  <input id="cell-id-input" type="text" placeholder="e.g. PackA-Cell-04" />
+                  <span class="field-hint">Identifier recorded in your decision log</span>
+                </div>
+
+                <div class="field">
+                  <label for="test-plan-select">Test plan</label>
+                  <select id="test-plan-select">
+                    <option value="600" selected>Second-life backup (600 cycles)</option>
+                    <option value="500">Light stationary (500 cycles)</option>
+                    <option value="700">High-demand reuse (700 cycles)</option>
+                    <option value="custom">Custom cycle target</option>
+                  </select>
+                  <span class="field-hint">Sets the required cycle life below</span>
+                </div>
+
+                <div class="field">
+                  <label for="min-lifetime">Required cycle life</label>
+                  <input id="min-lifetime" type="number" min="100" max="1500" step="50" value="600" />
+                  <span class="field-hint">Cycles required for next screening step</span>
+                </div>
+              </div>
+
+              <div class="field">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                  <label for="csv-upload">Test run CSV</label>
+                  <span class="field-hint">Columns: <code>cycle, time_s, current_a, voltage_v</code> (cycles 10 &amp; 50)</span>
+                </div>
+                <label id="dropzone" for="csv-upload" class="dropzone">
+                  <div class="dropzone-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="17 8 12 3 7 8" />
+                      <line x1="12" y1="3" x2="12" y2="15" />
+                    </svg>
+                  </div>
+                  <strong>Drop test CSV here, or click to browse</strong>
+                  <span class="field-hint">Checks cycles 10 and 50 from your test bench export</span>
+                </label>
+                <input id="csv-upload" type="file" accept=".csv" hidden />
+              </div>
+
+              <div id="demo-off-hint" class="scope-note" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+                <span>No CSV file handy? Turn on <strong>Demo mode</strong> to replay a recorded lab test or inject sensor faults.</span>
+                <button type="button" id="enable-demo-inline-btn" class="btn btn-secondary" style="padding:6px 12px; font-size:12px;">Enable Demo mode</button>
+              </div>
+
+              <!-- DEMO MODE PANEL -->
+              <div id="demo-panel" class="demo-box" hidden>
+                <div class="demo-box-head">
+                  <div>
+                    <strong style="color:var(--primary); font-size:13px;">Demo mode · Replay a recorded lab test</strong>
+                    <div class="field-hint">Uses recorded MATR &amp; HUST lab cells with optional simulated sensor faults.</div>
+                  </div>
+                  <span class="pill pill-neutral">Demo mode</span>
+                </div>
+
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="sample-battery">Sample lab cell</label>
+                    <select id="sample-battery"></select>
+                    <span class="field-hint">MATR Batch 3 (eval), Batch 4 (stress test), and HUST cells</span>
+                  </div>
+
+                  <div class="field">
+                    <label for="fault-select">Simulated sensor fault</label>
+                    <select id="fault-select">
+                      <option value="clean:0" selected>Clean readings (reference)</option>
+                      <option value="dropout:5">Missing readings (5% block dropped)</option>
+                      <option value="noise:5">Voltage noise (5 mV static)</option>
+                      <option value="offset:10">Voltage offset (+10 mV)</option>
+                      <option value="gain:1">Current gain error (+1%)</option>
+                    </select>
+                    <span class="field-hint">Applied before signal checks and estimation</span>
+                  </div>
+                </div>
+
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                  <span class="field-hint">Want to test CSV upload with real data?</span>
+                  <button type="button" id="download-csv-btn" class="btn btn-link">Download sample CSV</button>
+                </div>
+              </div>
+
+              <div class="file-status">
+                <div class="file-status-left">
+                  <span id="source-name" class="mono">No CSV uploaded</span>
+                  <span id="source-detail" class="field-hint"></span>
+                </div>
+                <span id="source-badge" class="pill pill-neutral">Waiting for data</span>
+              </div>
+
+              <div id="stream-box" class="stream-box" hidden>
+                <div class="stream-top">
+                  <span id="stream-label">Replaying recorded lab test…</span>
+                  <button type="button" id="skip-stream-btn" class="btn btn-link" style="padding:2px 8px;">Skip animation</button>
+                </div>
+                <div class="stream-bar-track"><div id="stream-fill" class="stream-bar-fill"></div></div>
+                <div class="stream-telemetry">
+                  <div class="stream-stat"><span>Active cycle</span><strong id="st-cycle">—</strong></div>
+                  <div class="stream-stat"><span>Latest voltage</span><strong id="st-volt">—</strong></div>
+                  <div class="stream-stat"><span>Discharge capacity</span><strong id="st-ah">—</strong></div>
+                  <div class="stream-stat"><span>Max sample gap</span><strong id="st-gap">—</strong></div>
+                </div>
+              </div>
+
+              <div id="step1-error" class="error-box" hidden></div>
+
+              <div class="scope-note">
+                Cycle-life screen only (trained on MATR LFP/graphite lab cells, 1.1 Ah, 30 °C). Does not evaluate physical condition, thermal risk, or safety per UL 1974.
+              </div>
+
+              <div class="actions-row">
+                <span id="model-caption" class="field-hint">Cycle-50 cycle-life screen</span>
+                <button type="button" id="inspect-btn" class="btn btn-primary">
+                  <span id="inspect-btn-label">Load &amp; check readings</span>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                    <polyline points="12 5 19 12 12 19" />
+                  </svg>
+                </button>
+              </div>
+            </article>
+          </section>
+
+          <!-- STEP 2: CHECK READINGS -->
+          <section id="panel-step-2" class="section-stack" hidden>
+            <div class="page-head">
+              <div>
+                <h1>Check readings</h1>
+                <p>Inspect the Cycle 10 and Cycle 50 discharge curves and signal checks before reviewing the recommendation.</p>
+              </div>
+              <span id="evidence-status-pill" class="pill pill-good">—</span>
+            </div>
+
+            <div class="evidence-grid">
+              <article class="card">
+                <div class="card-head">
+                  <div>
+                    <h2>Discharge voltage–capacity curve</h2>
+                    <p id="chart-subtitle">Measured discharge traces</p>
+                  </div>
+                  <div class="legend">
+                    <span class="legend-item">
+                      <span class="swatch-line" style="border-top: 2px dashed #6f797a;"></span>
+                      <span>Cycle 10</span>
+                    </span>
+                    <span class="legend-item">
+                      <span class="swatch-line" style="background: #004349; height: 2.5px;"></span>
+                      <span>Cycle 50</span>
+                    </span>
+                  </div>
+                </div>
+
+                <svg id="vq-svg" viewBox="0 0 560 280" style="width:100%; height:auto;" role="img" aria-label="Discharge voltage versus capacity for cycles 10 and 50"></svg>
+
+                <div class="metrics-strip">
+                  <div class="metric-mini">
+                    <span>Cycle 10 capacity</span>
+                    <strong id="metric-cap10">—</strong>
+                  </div>
+                  <div class="metric-mini">
+                    <span>Cycle 50 capacity</span>
+                    <strong id="metric-cap50">—</strong>
+                  </div>
+                  <div class="metric-mini">
+                    <span>Retention (C10 → C50)</span>
+                    <strong id="metric-retention">—</strong>
+                  </div>
+                </div>
+              </article>
+
+              <article class="card">
+                <div class="card-head">
+                  <div>
+                    <h2>Reading checks</h2>
+                    <p>Automated signal and coverage verification</p>
+                  </div>
+                </div>
+
+                <ul class="check-list">
+                  <li class="check-item">
+                    <div>
+                      <div class="check-title">Cycles 10 &amp; 50 present</div>
+                      <div id="chk-cycles-detail" class="check-sub">—</div>
+                    </div>
+                    <span id="chk-cycles-badge" class="pill pill-good">Pass</span>
+                  </li>
+                  <li class="check-item">
+                    <div>
+                      <div class="check-title">Sample gap check</div>
+                      <div id="chk-gap-detail" class="check-sub">—</div>
+                    </div>
+                    <span id="chk-gap-badge" class="pill">—</span>
+                  </li>
+                  <li class="check-item">
+                    <div>
+                      <div class="check-title">Voltage window check</div>
+                      <div id="chk-volt-detail" class="check-sub">—</div>
+                    </div>
+                    <span id="chk-volt-badge" class="pill">—</span>
+                  </li>
+                  <li class="check-item minor">
+                    <div>
+                      <div class="check-title">Reference-cell comparison</div>
+                      <div id="chk-fam-detail" class="check-sub">—</div>
+                    </div>
+                    <span id="chk-fam-badge" class="pill">—</span>
+                  </li>
+                </ul>
+
+                <div id="flag-box" class="field" hidden style="padding:12px; border-radius:8px; background:var(--full-test-bg); border:1px solid var(--full-test);">
+                  <label for="flag-reason-input">Record why you flagged these readings</label>
+                  <input id="flag-reason-input" type="text" placeholder="e.g. Voltage drop looks erratic or test setup mismatch" />
+                  <div id="flag-error" class="field-hint" style="color:var(--error-ink); font-weight:600;" hidden>
+                    Enter a brief reason before confirming the flag.
+                  </div>
+                  <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:4px;">
+                    <button type="button" id="cancel-flag-btn" class="btn btn-link">Cancel</button>
+                    <button type="button" id="confirm-flag-btn" class="btn btn-primary" style="padding:7px 14px; font-size:13px;">Confirm flag &amp; review</button>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <div class="actions-row">
+              <button type="button" class="btn btn-secondary" onclick="goToStep(1)">Back to load cell</button>
+              <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <button type="button" id="flag-problem-btn" class="btn btn-secondary">Flag a problem</button>
+                <button type="button" id="continue-decision-btn" class="btn btn-primary">Review recommendation</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- STEP 3: REVIEW RECOMMENDATION -->
+          <section id="panel-step-3" class="section-stack" hidden>
+            <div class="page-head">
+              <div>
+                <h1>Review recommendation</h1>
+                <p id="decision-subtitle">Cycle-life screening result compared against your test plan target.</p>
+              </div>
+            </div>
+
+            <!-- Single primary recommendation card: What, Why, What's Next -->
+            <div id="verdict-banner" class="verdict-banner accept" role="region" aria-label="Screening recommendation">
+              <div style="width:100%; display:flex; flex-direction:column; gap:14px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+                  <div class="verdict-left">
+                    <span id="verdict-icon" aria-hidden="true"></span>
+                    <div>
+                      <h2 id="verdict-title">—</h2>
+                      <p id="verdict-subtitle-line">—</p>
+                    </div>
+                  </div>
+                  <span id="verdict-badge" class="verdict-badge">—</span>
+                </div>
+                <div class="rec-grid">
+                  <div>
+                    <span>What we found</span>
+                    <strong id="rec-what">—</strong>
+                  </div>
+                  <div>
+                    <span>Why</span>
+                    <strong id="rec-why">—</strong>
+                  </div>
+                  <div>
+                    <span>Next action</span>
+                    <strong id="rec-next">—</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid-3">
+              <article class="stat-card">
+                <span class="label">Estimated cycle life</span>
+                <span id="card-predicted" class="val">—</span>
+                <span class="desc">Point estimate at 50 cycles</span>
+              </article>
+              <article class="stat-card">
+                <span class="label">Estimated cycle-life range</span>
+                <span id="card-range" class="val">—</span>
+                <span class="desc">Lower to upper bound (cycles)</span>
+              </article>
+              <article class="stat-card">
+                <span class="label">Required cycle life</span>
+                <span id="card-required" class="val">—</span>
+                <span class="desc">Target from selected test plan</span>
+              </article>
+            </div>
+
+            <article class="card">
+              <div class="card-head">
+                <div>
+                  <h3>Estimated cycle-life range vs. requirement</h3>
+                  <p>Advances only if the lower bound clears the target and reading checks pass.</p>
+                </div>
+                <div class="legend">
+                  <span class="legend-item"><span class="swatch-line" style="background:#b45309; height:3px;"></span><span id="legend-req">Required</span></span>
+                  <span class="legend-item"><span class="swatch-line" style="background:#15803d; height:6px;"></span><span id="legend-rng">Range</span></span>
+                </div>
+              </div>
+              <svg id="range-svg" viewBox="0 0 800 105" style="width:100%; height:auto;" role="img" aria-label="Estimated cycle-life range vs required cycle life"></svg>
+
+              <details class="details-box">
+                <summary>Details (model calibration &amp; signal metrics)</summary>
+                <div id="decision-details" class="details-grid"></div>
+              </details>
+            </article>
+
+            <div class="actions-row">
+              <button type="button" class="btn btn-secondary" onclick="goToStep(2)">Back to check readings</button>
+              <button type="button" id="decision-next-btn" class="btn btn-primary">Continue to save decision</button>
+            </div>
+          </section>
+
+          <!-- STEP 4: SAVE DECISION -->
+          <section id="panel-step-4" class="narrow-col section-stack" hidden>
+            <div class="page-head">
+              <div>
+                <h1>Save decision</h1>
+                <p>Review the record below and save it to this device's log.</p>
+              </div>
+              <span class="pill pill-neutral">Saved on this device</span>
+            </div>
+
+            <article class="card">
+              <div class="card-head">
+                <div>
+                  <h2>Decision record</h2>
+                  <p id="save-status-note">Not yet saved to this device.</p>
+                </div>
+                <span id="save-state-badge" class="pill pill-warn">Unsaved</span>
+              </div>
+
+              <div class="summary-box">
+                <div><span>Cell ID</span><strong id="save-cell-id">—</strong></div>
+                <div><span>Test run</span><strong id="save-test-run">—</strong></div>
+                <div><span>Required cycle life</span><strong id="save-required">—</strong></div>
+                <div><span>Recommendation</span><strong id="save-recommendation">—</strong></div>
+                <div><span>Estimated range</span><strong id="save-range">—</strong></div>
+                <div><span>Next action</span><strong id="save-next-action">—</strong></div>
+              </div>
+
+              <div class="field">
+                <label for="override-select">Operator override (optional)</label>
+                <div class="grid-2">
+                  <select id="override-select">
+                    <option value="none" selected>Keep system recommendation</option>
+                    <option value="override_refer">Override: Hold / verify instead</option>
+                    <option value="override_advance">Override: Advance despite flag</option>
+                  </select>
+                  <input id="override-reason-input" type="text" placeholder="Reason for override or bench note (required if overriding)" />
+                </div>
+                <div id="save-error" class="field-hint" style="color:var(--error-ink); font-weight:600;" hidden></div>
+              </div>
+
+              <div class="actions-row">
+                <button type="button" class="btn btn-secondary" onclick="goToStep(3)">Back to recommendation</button>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                  <button type="button" id="save-decision-btn" class="btn btn-primary">Save decision</button>
+                  <button type="button" id="next-battery-btn" class="btn btn-secondary">Screen next cell</button>
+                </div>
+              </div>
+            </article>
+
+            <!-- DEMO MODE OUTCOME AUDIT (ONLY IN DEMO MODE, AFTER SAVING) -->
+            <article id="demo-outcome-card" class="demo-box" hidden>
+              <div class="demo-box-head">
+                <div>
+                  <strong style="color:var(--primary); font-size:14px;">Demo mode · Recorded cycle life</strong>
+                  <div id="demo-outcome-hint" class="field-hint">Save the decision above before checking the recorded cycle life.</div>
+                </div>
+                <button type="button" id="reveal-btn" class="btn btn-secondary" disabled>Show recorded cycle life</button>
+              </div>
+
+              <div id="truth-panel" class="truth-panel" hidden>
+                <div>
+                  <span class="field-hint" style="display:block;">Recorded cycle life</span>
+                  <div id="res-true-life" class="truth-life">—</div>
+                </div>
+                <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+                  <div>
+                    <span class="field-hint" style="display:block;">Forecast difference</span>
+                    <strong id="res-true-error" class="mono">—</strong>
+                  </div>
+                  <span id="res-verdict-pill" class="pill">—</span>
+                </div>
+                <div id="demo-replay-summary" class="field-hint" style="width:100%; border-top:1px solid var(--border); padding-top:8px;"></div>
+              </div>
+            </article>
+
+            <details class="details-box" id="saved-log-details">
+              <summary id="saved-log-summary">Saved decisions on this device (0)</summary>
+              <div id="saved-log-empty" class="field-hint" style="margin-top:8px;">No decisions saved yet.</div>
+              <div id="saved-log-wrap" class="saved-table-wrap" hidden style="margin-top:10px;">
+                <table class="saved-table">
+                  <thead>
+                    <tr>
+                      <th>Cell ID</th>
+                      <th>Test run</th>
+                      <th>Required</th>
+                      <th>Final decision</th>
+                      <th>Operator note / override</th>
+                    </tr>
+                  </thead>
+                  <tbody id="saved-log-body"></tbody>
+                </table>
+              </div>
+            </details>
+          </section>
+        </div>
+      </main>
+
+      <footer class="bottom-footer">
+        <div class="container footer-inner">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <strong style="font-size:13px; color:var(--ink-muted);">Saved on this device</strong>
+            <button type="button" id="reset-tally-btn" class="btn btn-link" style="font-size:12px; padding:2px 6px;">Clear log</button>
+          </div>
+          <div class="tally-items">
+            <span class="tally-item">Saved decisions: <strong id="tally-processed">0</strong></span>
+            <span class="tally-item">Meets screen: <strong id="tally-accepted" style="color:var(--accept);">0</strong></span>
+            <span class="tally-item">Needs check / verify: <strong id="tally-referred" style="color:var(--full-test);">0</strong></span>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <script src="cellgate.js"></script>
+  </body>
+</html>
