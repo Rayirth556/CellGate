@@ -2,6 +2,12 @@
 
 CellGate screens lab-cell cycle life against a selected target using recorded measurements from cycles 10 and 50. See the [teammate guide](docs/CellGate%20-%20Teammate%20Guide.pdf) for the workflow, model results, and demo steps.
 
+## Run the public demo
+
+Open [CellGate on GitHub Pages](https://rayirth556.github.io/CellGate/). The first visit downloads the Python browser runtime and the sample recordings. The same Python model runs in a background browser worker via Pyodide. Uploaded readings and saved decisions stay in that browser.
+
+The local app serves the same model through a Python HTTP server. GitHub Pages serves the static build and the browser handles the app's calculations. A future shared deployment can run the Python API on an application host if the team needs a central decision log or a physical cycler connection.
+
 ## Run locally
 
 Use Python 3.12 and run these commands from the project directory:

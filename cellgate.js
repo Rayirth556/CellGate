@@ -1,3 +1,7 @@
+const apiRequest = (url, options) => window.cellGatePages
+  ? window.cellGatePages.requestResponse(url, options)
+  : fetch(url, options);
+
 const $ = (id) => document.getElementById(id);
 const STORAGE_KEY = "cellgate.savedDecisions.v1";
 
@@ -264,7 +268,7 @@ async function fetchGateAndAdvance(cellId) {
     fault,
     value: String(value),
   });
-  const resp = await fetch(`/api/gate?${params.toString()}`);
+  const resp = await apiRequest(`/api/gate?${params.toString()}`);
   const data = await resp.json();
   if (!resp.ok) throw new Error(data.error || "Failed to evaluate cell");
 
@@ -289,7 +293,7 @@ async function startInspection() {
       "Uploaded-Cell";
     $("inspect-btn").disabled = true;
     try {
-      const resp = await fetch("/api/upload", {
+      const resp = await apiRequest("/api/upload", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -336,7 +340,10 @@ async function startInspection() {
     value: String(value),
     delay: "0.02",
   });
-  const es = new EventSource(`/api/stream?${params.toString()}`);
+  const streamUrl = `/api/stream?${params.toString()}`;
+  const es = window.cellGatePages
+    ? window.cellGatePages.stream(streamUrl)
+    : new EventSource(streamUrl);
   state.streamSource = es;
 
   es.onmessage = async (event) => {
@@ -694,7 +701,7 @@ async function showRecordedLife() {
   if (!state.current || state.savedRunKey !== state.runKey) return;
   if (!state.demoMode || state.current.role === "uploaded") return;
   const targetId = state.current.sourceCellId || state.current.id;
-  const resp = await fetch(`/api/reveal?cell=${encodeURIComponent(targetId)}`);
+  const resp = await apiRequest(`/api/reveal?cell=${encodeURIComponent(targetId)}`);
   const data = await resp.json();
   if (!resp.ok) return;
   state.revealed = data;
@@ -792,8 +799,16 @@ async function init() {
   state.savedDecisions = loadSavedDecisions();
   renderTallyAndLog();
 
-  const resp = await fetch("/api/gate_catalog");
+  const inspect = $("inspect-btn");
+  if (window.cellGatePages) {
+    inspect.disabled = true;
+    $("inspect-btn-label").textContent = "Loading model and sample data…";
+  }
+  const resp = await apiRequest("/api/gate_catalog");
   const data = await resp.json();
+  if (!resp.ok) throw new Error(data.error || "Could not load the CellGate model.");
+  inspect.disabled = false;
+  $("inspect-btn-label").textContent = "Load & check readings";
   state.catalog = data.cells;
   state.margin = data.margin;
   state.distanceLimit = data.distanceLimit;
@@ -843,7 +858,13 @@ async function init() {
     if (!cellId) return;
     const { fault, value } = parseFault();
     const q = new URLSearchParams({ cell: cellId, fault, value: String(value) });
-    window.location.href = `/api/sample-csv?${q.toString()}`;
+    const url = `/api/sample-csv?${q.toString()}`;
+    if (window.cellGatePages) {
+      window.cellGatePages.download(url, `${cellId}_cycles_10_50.csv`)
+        .catch((error) => showError(error.message));
+    } else {
+      window.location.href = url;
+    }
   });
 
   $("inspect-btn").addEventListener("click", startInspection);
@@ -907,4 +928,4 @@ async function init() {
   });
 }
 
-init();
+init().catch((error) => showError(error.message));
